@@ -26,6 +26,89 @@ function centre(ring: number[]) {
 }
 const EYES = [centre(LEFT_EYE), centre(RIGHT_EYE)];
 
+type Poly = { idx: number[]; kind: 0 | 1 | 2 };
+
+function insideOval(x: number, y: number) {
+  let inside = false;
+  for (let a = 0, b = FACE_OVAL.length - 1; a < FACE_OVAL.length; b = a++) {
+    const xa = FACE_VERTICES[FACE_OVAL[a] * 3], ya = FACE_VERTICES[FACE_OVAL[a] * 3 + 1];
+    const xb = FACE_VERTICES[FACE_OVAL[b] * 3], yb = FACE_VERTICES[FACE_OVAL[b] * 3 + 1];
+    if (ya > y !== yb > y && x < ((xb - xa) * (y - ya)) / (yb - ya) + xa) inside = !inside;
+  }
+  return inside;
+}
+
+/** Cranium, ear modules and neck around the face mask, in the mesh's units. */
+function buildHead() {
+  const pts: number[] = [];
+  const polys: Poly[] = [];
+  const add = (x: number, y: number, z: number) => (pts.push(x, y, z), N + pts.length / 3 - 1);
+  const outward = (idx: number[], ox: number, oy: number, oz: number) => {
+    const p = (i: number) => [pts[(i - N) * 3], pts[(i - N) * 3 + 1], pts[(i - N) * 3 + 2]];
+    const [a, b, c] = idx.map(p);
+    const n = [
+      (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+      (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+      (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+    ];
+    return n[0] * (a[0] - ox) + n[1] * (a[1] - oy) + n[2] * (a[2] - oz) > 0 ? idx : idx.slice().reverse();
+  };
+  // Cranium: an ellipsoid whose front, where the face mask sits, is cut away.
+  const [cx, cy, cz, rx, ry, rz] = [0, 1.0, -1.6, 8.3, 10.4, 8.8];
+  const LAT = 14, LON = 28;
+  const grid: number[][] = [];
+  for (let i = 0; i <= LAT; i++) {
+    const th = (i / LAT) * Math.PI * 0.8;
+    grid.push([]);
+    for (let j = 0; j < LON; j++) {
+      const ph = (j / LON) * Math.PI * 2;
+      grid[i].push(add(cx + rx * Math.sin(th) * Math.sin(ph), cy + ry * Math.cos(th), cz + rz * Math.sin(th) * Math.cos(ph)));
+    }
+  }
+  for (let i = 0; i < LAT; i++)
+    for (let j = 0; j < LON; j++) {
+      const idx = [grid[i][j], grid[i + 1][j], grid[i + 1][(j + 1) % LON], grid[i][(j + 1) % LON]];
+      const v = idx.map((k) => [pts[(k - N) * 3], pts[(k - N) * 3 + 1], pts[(k - N) * 3 + 2]]);
+      const mx = v.reduce((s, q) => s + q[0], 0) / 4, my = v.reduce((s, q) => s + q[1], 0) / 4;
+      const mz = v.reduce((s, q) => s + q[2], 0) / 4;
+      if (my < -5.6) continue;
+      if (mz > cz + 1.2 && insideOval(mx * 0.97, my)) continue;
+      polys.push({ idx: outward(idx, cx, cy, cz), kind: 1 });
+    }
+  // Ear modules: discs on each side of the head.
+  for (const side of [-1, 1]) {
+    const ring: number[] = [];
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2;
+      ring.push(add(side * 8.5, -0.4 + Math.sin(a) * 2.4, -1.6 + Math.cos(a) * 1.7));
+    }
+    polys.push({ idx: outward(ring, 0, -0.4, -1.6), kind: 2 });
+  }
+  // Neck.
+  const NECK = 18, rows = [-5.2, -7.4, -9.6, -11.8, -14];
+  const neck = rows.map((y, r) =>
+    Array.from({ length: NECK }, (_, j) => {
+      const ph = (j / NECK) * Math.PI * 2;
+      const w = 3.9 + r * 0.25;
+      return add(w * Math.sin(ph), y, -1.8 + 3.5 * Math.cos(ph));
+    }),
+  );
+  for (let r = 0; r < rows.length - 1; r++)
+    for (let j = 0; j < NECK; j++)
+      polys.push({
+        idx: outward([neck[r][j], neck[r + 1][j], neck[r + 1][(j + 1) % NECK], neck[r][(j + 1) % NECK]], 0, rows[r], -1.8),
+        kind: 1,
+      });
+  return { pts: Float32Array.from(pts), polys };
+}
+
+const HEAD = buildHead();
+const TOTAL = N + HEAD.pts.length / 3;
+const POLYS: Poly[] = [];
+for (let k = 0; k < FACE_TRIANGLES.length; k += 3)
+  POLYS.push({ idx: [FACE_TRIANGLES[k], FACE_TRIANGLES[k + 1], FACE_TRIANGLES[k + 2]], kind: 0 });
+POLYS.push(...HEAD.polys);
+
 /**
  * Pose the face mesh: `open` (0..1) drops the jaw and lower lip, `round` (0..1) purses the
  * lips for "oo" and widens them for "ee", `blink` (0..1) closes the upper eyelids.
@@ -57,10 +140,11 @@ export function poseFace(open: number, round: number, blink: number, out = new F
   return out;
 }
 
-const posed = new Float32Array(N * 3);
-const sx = new Float32Array(N);
-const sy = new Float32Array(N);
-const sz = new Float32Array(N);
+const posed = new Float32Array(TOTAL * 3);
+posed.set(HEAD.pts, N * 3);
+const sx = new Float32Array(TOTAL);
+const sy = new Float32Array(TOTAL);
+const sz = new Float32Array(TOTAL);
 const order: number[] = [];
 
 const B = [46, 230, 255];
@@ -76,19 +160,19 @@ function ring(g: CanvasRenderingContext2D, idx: number[]) {
   g.closePath();
 }
 
-/** Draws the posed face as a lit, neon-wired cyborg mask centred on (cx, cy), `size` px tall. */
+/** Draws the posed head as a lit, neon-wired cyborg centred on (cx, cy); `size` is the face height in px. */
 export function drawFaceMesh(
   g: CanvasRenderingContext2D, cx: number, cy: number, size: number, u: number,
   t: number, level: number, open: number, round: number, blink: number,
 ) {
-  poseFace(open, round, blink, posed);
-  const yaw = Math.sin(t * 0.33) * 0.22;
+  poseFace(open, round, blink, posed.subarray(0, N * 3));
+  const yaw = Math.sin(t * 0.33) * 0.42;
   const pitch = Math.sin(t * 0.21) * 0.06 - 0.04;
   const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const scale = size / 17.7;
+  const scale = size / 21;
   const D = 45;
-  for (let i = 0; i < N; i++) {
-    const x0 = posed[i * 3], y0 = posed[i * 3 + 1] - 0.4, z0 = posed[i * 3 + 2] - 3;
+  for (let i = 0; i < TOTAL; i++) {
+    const x0 = posed[i * 3], y0 = posed[i * 3 + 1] + 0.6, z0 = posed[i * 3 + 2] + 1.4;
     const x = x0 * cyw + z0 * syw;
     let z = -x0 * syw + z0 * cyw;
     const y = y0 * cp - z * sp;
@@ -99,21 +183,23 @@ export function drawFaceMesh(
     sz[i] = z;
   }
 
-  // Painter's sort: far triangles first; back faces culled.
+  // Painter's sort: far polygons first; back faces culled.
   order.length = 0;
-  const T = FACE_TRIANGLES;
-  for (let k = 0; k < T.length; k += 3) {
-    const a = T[k], b = T[k + 1], c = T[k + 2];
+  const depth = (k: number) => POLYS[k].idx.reduce((sum, i) => sum + sz[i], 0) / POLYS[k].idx.length;
+  const zs: number[] = [];
+  for (let k = 0; k < POLYS.length; k++) {
+    const [a, b, c] = POLYS[k].idx;
     const cross = (sx[b] - sx[a]) * (sy[a] - sy[c]) - (sy[a] - sy[b]) * (sx[c] - sx[a]);
-    if (cross > 0) order.push(k);
+    if (cross > 0) { order.push(k); zs[k] = depth(k); }
   }
-  order.sort((p, q) => sz[T[p]] + sz[T[p + 1]] + sz[T[p + 2]] - (sz[T[q]] + sz[T[q + 1]] + sz[T[q + 2]]));
+  order.sort((p, q) => zs[p] - zs[q]);
 
   const scan = ((t * 0.45) % 1.4) - 0.2;
-  const top = cy - size * 0.55;
+  const top = cy - size * 0.75;
   g.lineJoin = "round";
   for (const k of order) {
-    const a = T[k], b = T[k + 1], c = T[k + 2];
+    const { idx, kind } = POLYS[k];
+    const [a, b, c] = idx;
     // Light from the upper left, in model space after posing.
     const ax = posed[a * 3], ay = posed[a * 3 + 1], az = posed[a * 3 + 2];
     const ux = posed[b * 3] - ax, uy = posed[b * 3 + 1] - ay, uz = posed[b * 3 + 2] - az;
@@ -123,19 +209,26 @@ export function drawFaceMesh(
     nx /= nl; ny /= nl; nz /= nl;
     const lit = Math.max(0, nx * -0.35 + ny * 0.45 + nz * 0.82);
     const rim = Math.pow(1 - Math.abs(nz), 3);
-    const my = (sy[a] + sy[b] + sy[c]) / 3;
-    const band = Math.exp(-((((my - top) / (size * 1.1) - scan) / 0.04) ** 2));
-    g.beginPath();
-    g.moveTo(sx[a], sy[a]);
-    g.lineTo(sx[b], sy[b]);
-    g.lineTo(sx[c], sy[c]);
-    g.closePath();
-    const s = 10 + lit * 34;
-    g.fillStyle = `rgb(${Math.round(s * 0.55)}, ${Math.round(s * 0.6)}, ${Math.round(s * 1.35 + 8)})`;
+    let my = 0, ymodel = 0;
+    for (const i of idx) { my += sy[i]; ymodel += posed[i * 3 + 1]; }
+    my /= idx.length; ymodel /= idx.length;
+    const band = Math.exp(-((((my - top) / (size * 1.5) - scan) / 0.035) ** 2));
+    const fade = smooth(-14.5, -8, ymodel);
+    ring(g, idx);
+    g.globalAlpha = fade;
+    const sh = (kind === 0 ? 10 : 7) + lit * (kind === 0 ? 34 : 26);
+    g.fillStyle = kind === 2 ? "#0b0a26" : `rgb(${Math.round(sh * 0.55)}, ${Math.round(sh * 0.6)}, ${Math.round(sh * 1.35 + 8)})`;
     g.fill();
-    g.strokeStyle = mix(0.15 + rim * 0.85, 0.12 + lit * 0.22 + rim * 0.5 + band * 0.6 + level * 0.12);
-    g.lineWidth = u * 0.06;
+    if (kind === 2) {
+      g.strokeStyle = mix(0.05, 0.85 + level * 0.15);
+      g.lineWidth = u * 0.16;
+    } else {
+      const hue = kind === 0 ? 0.15 + rim * 0.85 : 0.55 + rim * 0.45;
+      g.strokeStyle = mix(hue, (kind === 0 ? 0.12 : 0.3) + lit * 0.22 + rim * 0.5 + band * 0.6 + level * 0.12);
+      g.lineWidth = u * (kind === 0 ? 0.06 : 0.08);
+    }
     g.stroke();
+    g.globalAlpha = 1;
   }
 
   // Eyes and mouth cavity are drawn over the mesh.
@@ -165,8 +258,8 @@ export function drawFaceMesh(
 
   // Bright seams: face outline and lips.
   g.globalCompositeOperation = "lighter";
-  g.strokeStyle = mix(0.1, 0.9);
-  g.lineWidth = u * 0.16;
+  g.strokeStyle = mix(0.1, 0.35);
+  g.lineWidth = u * 0.1;
   ring(g, FACE_OVAL);
   g.stroke();
   g.strokeStyle = mix(0.85, 0.45 + level * 0.3);
