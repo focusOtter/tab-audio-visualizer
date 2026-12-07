@@ -157,7 +157,7 @@ function hud(g: CanvasRenderingContext2D, w: number, h: number, f: AudioFrame, t
 
 type Core = (g: CanvasRenderingContext2D, cx: number, cy: number, R: number, u: number, f: AudioFrame, t: number) => void;
 
-function reactor(name: SceneName = "reactor", core?: Core): Scene {
+function reactor(name: SceneName = "reactor", core?: Core, outerSpectrum = false): Scene {
   let spin = 0;
   return {
     draw(g, w, h, f, t, offset = 0) {
@@ -228,14 +228,14 @@ function reactor(name: SceneName = "reactor", core?: Core): Scene {
 
       // Radial spectrum, mirrored.
       const n = name === "ferro" ? 0 : f.bands.length;
-      const r0 = R * 0.62;
+      const r0 = outerSpectrum ? R * 1.26 : R * 0.62;
       g.lineCap = "round";
       g.globalCompositeOperation = "lighter";
       for (let i = 0; i < n * 2; i++) {
         const b = i < n ? i : n * 2 - 1 - i;
         const v = f.bands[b] ?? 0;
         const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2;
-        const len = u * 0.6 + v * R * 0.32;
+        const len = outerSpectrum ? u * 0.3 + v * (R * 0.12 - u * 0.6) : u * 0.6 + v * R * 0.32;
         g.strokeStyle = neon(0.5 + v * 0.5, b / n);
         g.lineWidth = u * 0.42;
         g.beginPath();
@@ -576,7 +576,7 @@ export function mouthShape(f: AudioFrame): { open: number; round: number } {
 
 /** Cybernetic woman in contour lines who mouths the words as they arrive. */
 function face(): Scene {
-  const base = reactor("face", contourHalo);
+  const base = reactor("face", contourHalo, true);
   let open = 0;
   let round = 0.5;
   return {
