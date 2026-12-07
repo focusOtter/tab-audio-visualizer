@@ -1,0 +1,22 @@
+{
+  "name": "tab-audio-visualizer",
+  "version": "1.0.0",
+  "description": "Visualize another Chrome tab's audio as a live orb or waveform for screen shares. Never touches the mic.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "jsdom": "^25.0.1",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "private": true,
+  "type": "module"
+}
