@@ -24,7 +24,7 @@ URL options: `?scene=face|plasma|ferro|contour|reactor|terrain|particles`, `?lab
 
 ## Scenes
 
-**Face (default):** a cybernetic woman drawn in contour lines. Her jaw opens with the loudness of each audio frame and her lips round for bass-heavy vowels, so she mouths the words as they arrive with no added latency.
+**Face (default):** a cybernetic woman's head: MediaPipe's open-source canonical face mesh wrapped onto a wireframe cranium with ear modules and a neck, drawn as a lit neon wireframe that slowly turns. Her jaw drops to a dark mouth with the loudness of each audio frame and her lips round for bass-heavy vowels, so she mouths the words as they arrive with no added latency. The spectrum bars sit on the outer ring. The face mesh in `src/facemesh.ts` is © The MediaPipe Authors, Apache License 2.0.
 
 | Plasma | Ferro | Contour |
 | --- | --- | --- |
