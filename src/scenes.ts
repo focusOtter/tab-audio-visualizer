@@ -1,5 +1,6 @@
 import type { AudioFrame } from "./pipeline";
 import { clamp01, follow, levelFromRms, rms } from "./features";
+import { drawFaceMesh } from "./face";
 
 export const BLUE = "#2ee6ff";
 export const PURPLE = "#a855f7";
@@ -56,7 +57,7 @@ export function synthFrame(t: number, bandCount = 48, waveLen = 1024): AudioFram
   for (let i = 0; i < waveLen; i++) {
     const p = (i / waveLen) * Math.PI * 2;
     waveform[i] =
-      level * 0.6 * (Math.sin(p * 6 + t * 40) * 0.6 + Math.sin(p * 17 + t * 23) * 0.3 + Math.sin(p * 41 + t * 9) * 0.1);
+      level * level * 0.6 * (Math.sin(p * 6 + t * 40) * 0.6 + Math.sin(p * 17 + t * 23) * 0.3 + Math.sin(p * 41 + t * 9) * 0.1);
   }
   return { level, bands, waveform };
 }
@@ -570,7 +571,7 @@ export function mouthShape(f: AudioFrame): { open: number; round: number } {
   };
   const low = mean(0, 0.3);
   const high = mean(0.4, 0.85);
-  return { open: clamp01((loud - 0.12) * 1.5), round: low + high > 0.02 ? clamp01(low / (low + high)) : 0.5 };
+  return { open: clamp01((loud - 0.3) * 2.2), round: low + high > 0.02 ? clamp01(low / (low + high)) : 0.5 };
 }
 
 /** Cybernetic woman in contour lines who mouths the words as they arrive. */
@@ -588,7 +589,9 @@ function face(): Scene {
       const m = mouthShape(f);
       open = follow(open, m.open, 0.75, 0.4);
       round = follow(round, m.round, 0.3, 0.3);
-      drawFace(g, cx, cy, R * 1.18, u, f, t, open, round);
+      const cyc = (t + 0.7) % 4.3;
+      const blink = cyc < 0.18 ? Math.sin((cyc / 0.18) * Math.PI) : 0;
+      drawFaceMesh(g, cx, cy, R * 1.75, u, t, f.level, open, round, blink);
     },
   };
 }
@@ -605,232 +608,6 @@ const contourHalo: Core = (g, cx, cy, R, u, f, t) => {
   }
   g.globalCompositeOperation = "source-over";
 };
-
-/** Slim feminine head outline: narrow chin, soft cheekbones, jaw that drops as she talks. */
-function headPath(
-  g: CanvasRenderingContext2D, cx: number, cy: number, s: number, R: number,
-  f: AudioFrame, t: number, seed: number, jaw: number, steps = 200,
-) {
-  g.beginPath();
-  for (let i = 0; i <= steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const sin = Math.sin(a);
-    const wob = 0.012 * Math.sin(3 * a + t * 1.1 + seed) + 0.01 * Math.sin(5 * a - t * 1.6 + seed) + bandAt(f, a) * 0.03;
-    const lower = Math.max(0, sin);
-    const chin = 1 - 0.36 * lower ** 2.2;
-    const cheek = 1 + 0.05 * Math.exp(-(((sin - 0.15) / 0.22) ** 2));
-    const x = cx + Math.cos(a) * R * 0.5 * s * chin * cheek * (1 + wob);
-    let y = cy + sin * R * (sin > 0 ? 0.86 : 0.78) * s * (1 + wob);
-    if (sin > 0.3) y += jaw * R * 0.06 * (sin - 0.3) / 0.7;
-    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
-  }
-  g.closePath();
-}
-
-function line(g: CanvasRenderingContext2D, pts: [number, number][]) {
-  g.beginPath();
-  pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.stroke();
-}
-
-function node(g: CanvasRenderingContext2D, x: number, y: number, r: number, a: number) {
-  const glow = g.createRadialGradient(x, y, 0, x, y, r * 3);
-  glow.addColorStop(0, `rgba(232, 251, 255, ${Math.min(1, a).toFixed(3)})`);
-  glow.addColorStop(0.35, neon(a * 0.6));
-  glow.addColorStop(1, neon(0));
-  g.fillStyle = glow;
-  g.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
-}
-
-/** A cybernetic woman's face in neon contour lines that mouths the voice. */
-function drawFace(
-  g: CanvasRenderingContext2D, cx: number, cy: number, R: number, u: number,
-  f: AudioFrame, t: number, open: number, round: number,
-) {
-  const by = cy - R * 0.02;
-  const lvl = f.level;
-
-  // Neck and collar ring.
-  g.globalCompositeOperation = "lighter";
-  g.lineWidth = u * 0.12;
-  for (const side of [-1, 1]) {
-    g.strokeStyle = neon(0.5, 0.6);
-    line(g, [[cx + side * R * 0.17, by + R * 0.72], [cx + side * R * 0.19, by + R * 1.08], [cx + side * R * 0.42, by + R * 1.22]]);
-    g.strokeStyle = neon(0.3, 0.9);
-    line(g, [[cx + side * R * 0.1, by + R * 0.8], [cx + side * R * 0.12, by + R * 1.04]]);
-  }
-  for (let k = 0; k < 3; k++) {
-    g.strokeStyle = neon(0.45 - k * 0.12, 0.5 + k * 0.2);
-    g.beginPath();
-    g.ellipse(cx, by + R * 1.06 + k * u * 0.5, R * (0.24 + k * 0.03), R * 0.05, 0, 0, Math.PI);
-    g.stroke();
-  }
-  g.globalCompositeOperation = "source-over";
-
-  // Dark mask so the halo doesn't show through the face.
-  headPath(g, cx, by, 1.02, R, f, t, 0, open);
-  g.fillStyle = "rgba(5, 4, 15, 0.86)";
-  g.fill();
-
-  g.globalCompositeOperation = "lighter";
-  for (let k = 0; k < 10; k++) {
-    const q = k / 9;
-    g.strokeStyle = neon(0.1 + (1 - q) * 0.6, q * 0.9);
-    g.lineWidth = k === 0 ? u * 0.28 : u * 0.08;
-    headPath(g, cx, by + q * R * 0.03, 1 - q * 0.08, R, f, t - q * 0.8, q * 2, open * (1 - q * 0.4));
-    g.stroke();
-  }
-
-  // Sleek helmet crest: swept panel lines over the crown.
-  for (let k = 0; k < 6; k++) {
-    const q = k / 5;
-    g.strokeStyle = neon(0.65 - q * 0.4, 0.4 + q * 0.6);
-    g.lineWidth = u * (k === 0 ? 0.24 : 0.1);
-    g.beginPath();
-    g.ellipse(cx, by - R * 0.06, R * (0.56 + q * 0.07), R * (0.86 + q * 0.06), 0, Math.PI * (1.02 + q * 0.03), Math.PI * (1.98 - q * 0.03));
-    g.stroke();
-  }
-
-  // Temple modules where the ears would be, with a rotating status arc.
-  for (const side of [-1, 1]) {
-    const mx = cx + side * R * 0.53;
-    const my = by - R * 0.05;
-    g.strokeStyle = neon(0.8, 0.5);
-    g.lineWidth = u * 0.18;
-    g.beginPath(); g.arc(mx, my, R * 0.07, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = HOT;
-    g.lineWidth = u * 0.2;
-    g.beginPath(); g.arc(mx, my, R * 0.1, t * 2 * side, t * 2 * side + 0.6 + lvl * 2.5); g.stroke();
-    node(g, mx, my, R * 0.015, 0.5 + lvl * 0.6);
-    // Circuit seam running from the module down the cheek.
-    g.strokeStyle = neon(0.45, 0.7);
-    g.lineWidth = u * 0.08;
-    const sx = mx - side * R * 0.07;
-    line(g, [[sx, my + R * 0.03], [sx - side * R * 0.05, my + R * 0.2], [sx - side * R * 0.05, my + R * 0.34], [sx - side * R * 0.11, my + R * 0.44]]);
-    node(g, sx - side * R * 0.05, my + R * 0.2, R * 0.008, 0.5 + lvl * 0.5);
-    node(g, sx - side * R * 0.11, my + R * 0.44, R * 0.008, 0.4 + lvl * 0.5);
-  }
-
-  // Forehead LED pulses with the voice.
-  node(g, cx, by - R * 0.38, R * (0.012 + lvl * 0.01), 0.5 + lvl * 0.7);
-
-  // Eyes: almond shapes with a flicked lash line, a glowing iris, blinking every few seconds.
-  const cyc = (t + 0.7) % 4.3;
-  const blink = cyc < 0.16 ? Math.abs(Math.cos((cyc / 0.16) * Math.PI)) : 1;
-  const ey = by - R * 0.12;
-  const look = Math.sin(t * 0.6) * R * 0.01;
-  for (const side of [-1, 1]) {
-    const ex = cx + side * R * 0.2;
-    const ew = R * 0.1;
-    const eh = R * 0.045 * blink;
-    const inner = ex - side * ew;
-    const outer = ex + side * ew;
-    // Brow.
-    g.strokeStyle = neon(0.55, 0.5);
-    g.lineWidth = u * 0.12;
-    g.beginPath();
-    g.moveTo(inner, ey - R * 0.08);
-    g.quadraticCurveTo(ex, ey - R * 0.13 - lvl * R * 0.01, outer + side * R * 0.02, ey - R * 0.07);
-    g.stroke();
-    // Almond outline, nested twice.
-    for (let k = 0; k < 3; k++) {
-      const gr = k * u * 0.35;
-      g.strokeStyle = neon(0.85 - k * 0.25, 0.1 + k * 0.4);
-      g.lineWidth = u * (k === 0 ? 0.2 : 0.08);
-      g.beginPath();
-      g.moveTo(inner - side * gr, ey);
-      g.quadraticCurveTo(ex, ey - eh * 2 - gr, outer + side * gr, ey - R * 0.012);
-      g.quadraticCurveTo(ex, ey + eh * 1.6 + gr, inner - side * gr, ey);
-      g.stroke();
-    }
-    // Lash flick at the outer corner.
-    g.strokeStyle = neon(0.9, 0.3);
-    g.lineWidth = u * 0.16;
-    line(g, [[outer, ey - R * 0.012], [outer + side * R * 0.045, ey - R * 0.04]]);
-    if (blink > 0.4) {
-      g.strokeStyle = neon(0.9, 0);
-      g.lineWidth = u * 0.12;
-      g.beginPath(); g.arc(ex + look, ey - R * 0.004, R * 0.028 * blink, 0, Math.PI * 2); g.stroke();
-      node(g, ex + look, ey - R * 0.004, R * (0.012 + lvl * 0.006), 0.7 + lvl * 0.4);
-    }
-    // Cheekbone highlight.
-    g.strokeStyle = neon(0.35, 0.8);
-    g.lineWidth = u * 0.08;
-    g.beginPath();
-    g.arc(cx + side * R * 0.18, by + R * 0.12, R * 0.17, side > 0 ? -0.2 : Math.PI - 0.7, side > 0 ? 0.7 : Math.PI + 0.2);
-    g.stroke();
-  }
-
-  // Nose: a fine bridge line and a small tip.
-  g.strokeStyle = neon(0.4, 0.4);
-  g.lineWidth = u * 0.08;
-  line(g, [[cx - R * 0.01, by - R * 0.04], [cx - R * 0.02, by + R * 0.16]]);
-  g.beginPath();
-  g.arc(cx, by + R * 0.18, R * 0.035, Math.PI * 0.15, Math.PI * 0.85);
-  g.stroke();
-
-  // Mouth: full lips with a cupid's bow; height follows loudness, width narrows for round vowels.
-  const my = by + R * 0.37 + open * R * 0.04;
-  const mw = R * 0.24 * (1.15 - round * 0.4);
-  const mh = R * 0.008 + open * R * 0.1 * (0.8 + round * 0.4);
-  const lip = R * 0.035;
-  const curve = (dir: -1 | 1, gap: number, thick: number, s: number) => {
-    const env = Math.pow(Math.sin(Math.PI * s), 0.7);
-    const bow = dir < 0 ? -lip * 0.5 * Math.exp(-(((s - 0.5) / 0.08) ** 2)) : 0;
-    return my + dir * (gap * env + thick * env) - bow * env;
-  };
-  const lipShape = (dir: -1 | 1, grow: number) => {
-    const hw = mw / 2 + grow;
-    const steps = 48;
-    const gap = dir < 0 ? mh * 0.4 : mh * 0.6;
-    g.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const s = i / steps;
-      const x = cx - hw + s * hw * 2;
-      const y = curve(dir, gap, lip * (dir < 0 ? 1 : 1.25) + grow * 0.5, s);
-      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
-    }
-    for (let i = steps; i >= 0; i--) {
-      const s = i / steps;
-      g.lineTo(cx - hw + s * hw * 2, my + dir * gap * Math.pow(Math.sin(Math.PI * s), 0.7));
-    }
-    g.closePath();
-  };
-  // Mouth opening glow.
-  g.beginPath();
-  for (let i = 0; i <= 48; i++) {
-    const s = i / 48;
-    const x = cx - mw / 2 + s * mw;
-    const y = my - mh * 0.4 * Math.pow(Math.sin(Math.PI * s), 0.7);
-    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
-  }
-  for (let i = 48; i >= 0; i--) {
-    const s = i / 48;
-    g.lineTo(cx - mw / 2 + s * mw, my + mh * 0.6 * Math.pow(Math.sin(Math.PI * s), 0.7));
-  }
-  g.closePath();
-  const inner = g.createRadialGradient(cx, my, 0, cx, my, mw * 0.55);
-  inner.addColorStop(0, neon(0.2 + open * 0.6, 0));
-  inner.addColorStop(1, neon(0.03, 1));
-  g.fillStyle = inner;
-  g.fill();
-  for (const dir of [-1, 1] as const) {
-    lipShape(dir, 0);
-    const fill = g.createLinearGradient(cx - mw / 2, my, cx + mw / 2, my);
-    fill.addColorStop(0, neon(0.2, 1));
-    fill.addColorStop(0.5, neon(0.38 + open * 0.2, 0.7));
-    fill.addColorStop(1, neon(0.2, 1));
-    g.fillStyle = fill;
-    g.fill();
-    for (let k = 0; k < 3; k++) {
-      g.strokeStyle = k === 0 && open > 0.8 ? HOT : neon(0.85 - k * 0.25, 0.5 + k * 0.25);
-      g.lineWidth = u * (k === 0 ? 0.18 : 0.08);
-      lipShape(dir, k * u * 0.4);
-      g.stroke();
-    }
-  }
-  g.globalCompositeOperation = "source-over";
-}
 
 export function createScene(name: SceneName): Scene {
   if (name === "face") return face();
