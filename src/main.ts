@@ -86,5 +86,5 @@ window.addEventListener("keydown", (e) => {
   else if (key === "f") void toggleFullscreen();
   else if (key === "m") setMode(nextMode());
   else if (key === " " && !session) void start();
-  else if (key === "escape" && session) stop();
+  else if (key === "escape" && session) session.stop();
 });
