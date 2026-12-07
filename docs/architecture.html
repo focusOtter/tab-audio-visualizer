@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tab Audio Visualizer · Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&amp;family=Hanken+Grotesk:wght@400;600&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --paper: #05040f; --paper-2: #0e0c22; --ink: #e6e9ff; --muted: #7d80a8;
+      --soft: #555a85; --rule: #262150; --accent: #2ee6ff;
+      --sans: 'Hanken Grotesk', system-ui, sans-serif; --display: 'Bricolage Grotesque', system-ui, sans-serif;
+      --mono: 'Spline Sans Mono', ui-monospace, monospace;
+    }
+    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; background: var(--paper); color: var(--ink); font-family: var(--sans); }
+    .frame { width: 100%; max-width: 1200px; }
+    .eyebrow { margin-bottom: 0.5rem; color: var(--accent); font: 500 0.7rem var(--mono); letter-spacing: 0.18em; text-transform: uppercase; }
+    h1 { margin-bottom: 1.5rem; color: var(--ink); font: 800 clamp(1.6rem, 2.4vw + 0.8rem, 2.4rem)/1.1 var(--display); letter-spacing: -0.02em; }
+    .scroll { overflow-x: auto; }
+    svg { display: block; width: 100%; min-width: 728px; }
+    .tag { font: 600 6px var(--mono); letter-spacing: 0.1em; text-anchor: middle; fill: var(--muted); }
+    .tag-focal { fill: var(--paper); }
+    .name { fill: var(--ink); font: 600 10px var(--sans); text-anchor: middle; }
+    .sub { fill: var(--muted); font: 400 6.5px var(--mono); text-anchor: middle; }
+    .label { font: 500 7px var(--mono); letter-spacing: 0.08em; fill: var(--muted); }
+    .callout { font: 400 8px var(--sans); font-style: italic; fill: var(--accent); }
+    .legend { fill: var(--muted); font: 400 7px var(--sans); }
+    .legend-head { fill: var(--muted); font: 500 7px var(--mono); letter-spacing: 0.12em; text-anchor: end; }
+  </style>
+</head>
+<body>
+  <main class="frame">
+    <p class="eyebrow">Architecture · tab-audio-visualizer</p>
+    <h1>Only the Devin tab is heard</h1>
+    <div class="scroll">
+    <svg viewBox="0 0 728 312" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-title architecture-desc">
+      <title id="architecture-title">Tab Audio Visualizer architecture</title>
+      <desc id="architecture-desc">The Devin voice tab keeps playing to the speakers while getDisplayMedia hands its audio to a Web Audio analyser that drives the canvas shown on the screen share; the microphone is never opened.</desc>
+      <defs>
+        <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="0.7" fill="rgba(245,245,242,0.07)"/></pattern>
+        <marker id="arr-muted" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#7d80a8"/></marker>
+        <marker id="arr-accent" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#2ee6ff"/></marker>
+      </defs>
+      <rect width="728" height="312" fill="#05040f"/>
+      <rect width="728" height="312" fill="url(#dots)"/>
+
+      <!-- Connectors first -->
+      <path d="M136 92 H160" fill="none" stroke="#2ee6ff" stroke-width="1.4" marker-end="url(#arr-accent)"/>
+      <path d="M276 92 H300" fill="none" stroke="#2ee6ff" stroke-width="1.4" marker-end="url(#arr-accent)"/>
+      <path d="M416 92 H440" fill="none" stroke="#2ee6ff" stroke-width="1.4" marker-end="url(#arr-accent)"/>
+      <path d="M556 92 H580" fill="none" stroke="#2ee6ff" stroke-width="1.4" marker-end="url(#arr-accent)"/>
+      <path d="M80 124 V176" fill="none" stroke="#7d80a8" marker-end="url(#arr-muted)"/>
+      <path d="M640 124 V176" fill="none" stroke="#7d80a8" marker-end="url(#arr-muted)"/>
+      <rect x="88" y="144" width="56" height="12" fill="#05040f"/><text x="90" y="153" class="label">PLAYBACK</text>
+      <rect x="648" y="144" width="40" height="12" fill="#05040f"/><text x="650" y="153" class="label">PIXELS</text>
+
+      <!-- Devin voice tab -->
+      <rect x="24" y="60" width="112" height="64" rx="6" fill="#0e0c22" stroke="#3b3570"/>
+      <rect x="30" y="66" width="30" height="10" rx="2" fill="#262150"/><text x="45" y="73" class="tag">TAB B</text>
+      <text x="80" y="95" class="name">Devin voice tab</text><text x="80" y="108" class="sub">devin.ai voice mode</text>
+
+      <!-- getDisplayMedia -->
+      <rect x="164" y="60" width="112" height="64" rx="6" fill="#0e0c22" stroke="#3b3570"/>
+      <rect x="170" y="66" width="30" height="10" rx="2" fill="#262150"/><text x="185" y="73" class="tag">CAPTURE</text>
+      <text x="220" y="95" class="name">getDisplayMedia</text><text x="220" y="108" class="sub">tab + tab audio only</text>
+
+      <!-- Audio-only stream -->
+      <rect x="304" y="60" width="112" height="64" rx="6" fill="#0e0c22" stroke="#3b3570"/>
+      <rect x="310" y="66" width="30" height="10" rx="2" fill="#262150"/><text x="325" y="73" class="tag">GRAPH</text>
+      <text x="360" y="95" class="name">MediaStreamSource</text><text x="360" y="108" class="sub">video track stopped</text>
+
+      <!-- AnalyserNode (focal) -->
+      <rect x="444" y="60" width="112" height="64" rx="6" fill="rgba(203,242,78,0.10)" stroke="#2ee6ff" stroke-width="1.4"/>
+      <rect x="450" y="66" width="30" height="10" rx="2" fill="#2ee6ff"/><text x="465" y="73" class="tag tag-focal">FOCAL</text>
+      <text x="500" y="95" class="name">AnalyserNode</text><text x="500" y="108" class="sub">level · bands · wave</text>
+
+      <!-- Canvas -->
+      <rect x="584" y="60" width="112" height="64" rx="6" fill="#0e0c22" stroke="#3b3570"/>
+      <rect x="590" y="66" width="30" height="10" rx="2" fill="#262150"/><text x="605" y="73" class="tag">TAB A</text>
+      <text x="640" y="95" class="name">Canvas visual</text><text x="640" y="108" class="sub">full-screen scenes</text>
+
+      <!-- Speakers -->
+      <rect x="24" y="180" width="112" height="52" rx="6" fill="#0e0c22" stroke="#3b3570"/>
+      <text x="80" y="203" class="name">Speakers</text><text x="80" y="216" class="sub">suppressLocal… false</text>
+
+      <!-- Microphone (never opened) -->
+      <rect x="304" y="180" width="112" height="52" rx="6" fill="none" stroke="#555a85" stroke-dasharray="4,3"/>
+      <text x="360" y="203" class="name" fill="#7d80a8" style="fill:#7d80a8">Microphone</text><text x="360" y="216" class="sub">never opened</text>
+
+      <!-- Screen share -->
+      <rect x="584" y="180" width="112" height="52" rx="6" fill="#0e0c22" stroke="#3b3570"/>
+      <text x="640" y="203" class="name">Screen share</text><text x="640" y="216" class="sub">what viewers see</text>
+
+      <!-- Callout -->
+      <text x="444" y="144" class="callout">Not wired to the speakers,</text>
+      <text x="444" y="155" class="callout">so the voice never plays twice.</text>
+
+      <!-- Legend -->
+      <line x1="24" y1="256" x2="704" y2="256" stroke="#262150" stroke-width="0.8"/>
+      <text x="76" y="284" class="legend-head">FLOW</text>
+      <line x1="92" y1="281" x2="116" y2="281" stroke="#2ee6ff" stroke-width="1.4" marker-end="url(#arr-accent)"/><text x="124" y="284" class="legend">Captured tab audio</text>
+      <line x1="232" y1="281" x2="256" y2="281" stroke="#7d80a8" marker-end="url(#arr-muted)"/><text x="264" y="284" class="legend">Normal output</text>
+      <rect x="356" y="276" width="24" height="10" rx="2" fill="none" stroke="#555a85" stroke-dasharray="4,3"/><text x="388" y="284" class="legend">Not used</text>
+    </svg>
+    </div>
+  </main>
+</body>
+</html>

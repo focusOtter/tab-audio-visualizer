@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tab Audio Visualizer · Devin voice</title>
+    <meta name="description" content="See what the Devin voice agent says: a full-screen, high-tech visual driven by another Chrome tab's audio. Never touches your mic." />
+    <meta property="og:title" content="Tab Audio Visualizer" />
+    <meta property="og:description" content="A full-screen HUD that moves to the Devin voice agent. Tab audio only, never your mic." />
+    <meta property="og:image" content="/og.png" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/og.png" />
+    <meta name="theme-color" content="#05040f" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Hanken+Grotesk:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <main class="viewport">
+      <section class="stage" id="stage" aria-label="Voice visualizer">
+        <canvas id="canvas"></canvas>
+        <header class="badge">
+          <span class="dot" id="dot"></span>
+          <span id="title">Devin</span>
+          <span class="badge-sub" id="status">waiting for a tab</span>
+        </header>
+        <div class="intro" id="intro">
+          <h1>Show what <em>Devin</em> says.</h1>
+          <p>Pick the Devin voice tab and turn on <strong>tab audio</strong>. Only that tab is heard. Your mic is never touched.</p>
+          <button class="primary" id="start" type="button">Share the Devin tab</button>
+          <p class="error" id="error" role="alert"></p>
+        </div>
+        <nav class="controls" id="controls" aria-label="Visualizer controls">
+          <button type="button" id="mode" aria-pressed="false">Orb</button>
+          <button type="button" id="hide" title="Hide controls (H)">Hide UI <kbd>H</kbd></button>
+          <button type="button" id="fullscreen" title="Fullscreen (F)">Fullscreen <kbd>F</kbd></button>
+          <button type="button" id="stop" hidden>Stop</button>
+        </nav>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
