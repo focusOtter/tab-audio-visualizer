@@ -2,7 +2,7 @@
 
 A full-screen, cyberpunk visualizer that moves to the **Devin voice agent** (or any other Chrome tab) while you screen share. It hears **only the tab you pick**: it never opens your microphone.
 
-![Plasma scene](docs/scenes/plasma.png)
+![Face scene](docs/scenes/face.png)
 
 **Tags:** `web-audio` `getDisplayMedia` `tab-capture` `canvas` `audio-visualizer` `screen-share` `devin` `vite` `typescript`
 
@@ -20,11 +20,13 @@ A full-screen, cyberpunk visualizer that moves to the **Devin voice agent** (or 
 | `F` | Fullscreen |
 | `Esc` | Stop sharing |
 
-URL options: `?scene=plasma|ferro|contour|reactor|terrain|particles`, `?label=Devin` (the HUD name), `?chromeless` (start with the UI hidden), `?preview` (animate with a built-in speech-like signal, no capture).
+URL options: `?scene=face|plasma|ferro|contour|reactor|terrain|particles`, `?label=Devin` (the HUD name), `?chromeless` (start with the UI hidden), `?preview` (animate with a built-in speech-like signal, no capture).
 
 ## Scenes
 
-| Plasma (default) | Ferro | Contour |
+**Face (default):** a cybernetic woman drawn in contour lines. Her jaw opens with the loudness of each audio frame and her lips round for bass-heavy vowels, so she mouths the words as they arrive with no added latency.
+
+| Plasma | Ferro | Contour |
 | --- | --- | --- |
 | ![Plasma](docs/scenes/plasma.png) | ![Ferro](docs/scenes/ferro.png) | ![Contour](docs/scenes/contour.png) |
 | **Reactor** | **Terrain** | **Particles** |

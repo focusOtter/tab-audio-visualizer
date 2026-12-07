@@ -19,7 +19,7 @@ const params = new URLSearchParams(location.search);
 hudState.label = params.get("label") || "Devin";
 $<HTMLElement>("title").textContent = hudState.label;
 const preview = params.has("preview");
-let mode: SceneName = SCENES.includes(params.get("scene") as SceneName) ? (params.get("scene") as SceneName) : "plasma";
+let mode: SceneName = SCENES.includes(params.get("scene") as SceneName) ? (params.get("scene") as SceneName) : "face";
 let scene: Scene = createScene(mode);
 if (params.has("chromeless")) stage.classList.add("chromeless");
 let session: LiveSession | null = null;
