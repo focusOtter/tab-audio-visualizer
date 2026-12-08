@@ -26,6 +26,21 @@ function centre(ring: number[]) {
 }
 const EYES = [centre(LEFT_EYE), centre(RIGHT_EYE)];
 
+export type MouthPose = { open: number; round: number; lift: number; stretch: number };
+
+const falloff = (x: number, y: number) => 1 - smooth(0, 1, x * x + y * y);
+const MIDFACE = Array.from({ length: N }, (_, i) => {
+  const x = FACE_VERTICES[i * 3], y = FACE_VERTICES[i * 3 + 1];
+  const ax = Math.abs(x);
+  return {
+    side: Math.max(-1, Math.min(1, x)),
+    lip: falloff(x / 2.4, (y - MOUTH_Y + 0.62) / 1.65) * smooth(-4.52, -4.05, y),
+    corner: falloff((ax - 2.4) / 1.5, (y - MOUTH_Y) / 1.35),
+    cheek: falloff((ax - (1.95 - 0.37 * (y + 2.4))) / 2.3, (y + 2.55) / 2.25),
+    nose: falloff((ax - 0.85) / 1.45, (y + 1.25) / 1.35),
+  };
+});
+
 type Poly = { idx: number[]; kind: 0 | 1 | 2 };
 
 function insideOval(x: number, y: number) {
@@ -111,9 +126,10 @@ POLYS.push(...HEAD.polys);
 
 /**
  * Pose the face mesh: `open` (0..1) drops the jaw and lower lip, `round` (0..1) purses the
- * lips for "oo" and widens them for "ee", `blink` (0..1) closes the upper eyelids.
+ * lips for "oo" and widens them for "ee". `lift` raises the upper lip into the cheeks and
+ * nose, `stretch` pulls the corners outward, and `blink` closes the upper eyelids.
  */
-export function poseFace(open: number, round: number, blink: number, out = new Float32Array(N * 3)) {
+export function poseFace({ open, round, lift, stretch }: MouthPose, blink: number, out = new Float32Array(N * 3)) {
   for (let i = 0; i < N; i++) {
     let x = FACE_VERTICES[i * 3];
     let y = FACE_VERTICES[i * 3 + 1];
@@ -133,6 +149,10 @@ export function poseFace(open: number, round: number, blink: number, out = new F
       const d = Math.hypot(x - ex, (y - ey) * 1.6);
       if (y > ey && d < 1.9) y -= (y - ey) * blink * 0.92 * (1 - smooth(1.2, 1.9, d));
     }
+    const { side, lip, corner, cheek, nose } = MIDFACE[i];
+    x += side * (stretch * (0.46 * corner + 0.12 * cheek) + lift * 0.14 * nose);
+    y += lift * (0.66 * lip + 0.26 * cheek + 0.11 * nose) + stretch * (0.19 * corner + 0.13 * cheek);
+    z += lift * (0.16 * lip + 0.19 * cheek + 0.14 * nose) - stretch * 0.12 * corner;
     out[i * 3] = x;
     out[i * 3 + 1] = y;
     out[i * 3 + 2] = z;
@@ -163,9 +183,9 @@ function ring(g: CanvasRenderingContext2D, idx: number[]) {
 /** Draws the posed head as a lit, neon-wired cyborg centred on (cx, cy); `size` is the face height in px. */
 export function drawFaceMesh(
   g: CanvasRenderingContext2D, cx: number, cy: number, size: number, u: number,
-  t: number, level: number, open: number, round: number, blink: number,
+  t: number, level: number, mouth: MouthPose, blink: number,
 ) {
-  poseFace(open, round, blink, posed.subarray(0, N * 3));
+  poseFace(mouth, blink, posed.subarray(0, N * 3));
   const yaw = Math.sin(t * 0.33) * 0.42;
   const pitch = Math.sin(t * 0.21) * 0.06 - 0.04;
   const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -266,7 +286,7 @@ export function drawFaceMesh(
   g.lineWidth = u * 0.1;
   ring(g, OUTER_LIPS);
   g.stroke();
-  g.strokeStyle = mix(0.6, 0.35 + open * 0.4);
+  g.strokeStyle = mix(0.6, 0.35 + mouth.open * 0.4);
   g.lineWidth = u * 0.07;
   ring(g, INNER_LIPS);
   g.stroke();

@@ -1,6 +1,6 @@
 import type { AudioFrame } from "./pipeline";
 import { clamp01, follow, levelFromRms, rms } from "./features";
-import { drawFaceMesh } from "./face";
+import { drawFaceMesh, type MouthPose } from "./face";
 
 export const BLUE = "#2ee6ff";
 export const PURPLE = "#a855f7";
@@ -561,8 +561,9 @@ const contourCore: Core = (g, cx, cy, R, u, f, t) => {
  * Mouth pose for one audio frame. `open` follows the raw loudness of this frame (not the
  * smoothed level), so the jaw moves with each syllable; `round` is how bass-heavy the voice
  * is right now: "oo"/"oh" vowels round the lips, "ee"/"s" sounds widen them.
+ * Mid bands lift the upper lip and nearby features; higher bands pull the corners outward.
  */
-export function mouthShape(f: AudioFrame): { open: number; round: number } {
+export function mouthShape(f: AudioFrame): MouthPose {
   const loud = f.waveform.length ? levelFromRms(rms(f.waveform), -50) : f.level;
   const n = f.bands.length;
   const mean = (a: number, b: number) => {
@@ -571,14 +572,22 @@ export function mouthShape(f: AudioFrame): { open: number; round: number } {
   };
   const low = mean(0, 0.3);
   const high = mean(0.4, 0.85);
-  return { open: clamp01((loud - 0.3) * 2.2), round: low + high > 0.02 ? clamp01(low / (low + high)) : 0.5 };
+  const open = clamp01((loud - 0.3) * 2.2);
+  const round = low + high > 0.02 ? clamp01(low / (low + high)) : 0.5;
+  const mid = mean(0.34, 0.56);
+  const upper = mean(0.58, 0.86);
+  return {
+    open,
+    round,
+    lift: open * (0.25 + 0.75 * clamp01(mid * 2.8)),
+    stretch: open * clamp01(upper * 3.5) * (1 - 0.55 * round),
+  };
 }
 
 /** Cybernetic woman in contour lines who mouths the words as they arrive. */
 function face(): Scene {
   const base = reactor("face", contourHalo, true);
-  let open = 0;
-  let round = 0.5;
+  const mouth: MouthPose = { open: 0, round: 0.5, lift: 0, stretch: 0 };
   return {
     draw(g, w, h, f, t, offset = 0) {
       base.draw(g, w, h, f, t, offset);
@@ -587,11 +596,13 @@ function face(): Scene {
       const cy = h / 2;
       const R = Math.min(w, h) * 0.3;
       const m = mouthShape(f);
-      open = follow(open, m.open, 0.75, 0.4);
-      round = follow(round, m.round, 0.3, 0.3);
+      mouth.open = follow(mouth.open, m.open, 0.75, 0.4);
+      mouth.round = follow(mouth.round, m.round, 0.3, 0.3);
+      mouth.lift = follow(mouth.lift, m.lift, 0.65, 0.35);
+      mouth.stretch = follow(mouth.stretch, m.stretch, 0.55, 0.32);
       const cyc = (t + 0.7) % 4.3;
       const blink = cyc < 0.18 ? Math.sin((cyc / 0.18) * Math.PI) : 0;
-      drawFaceMesh(g, cx, cy, R * 1.75, u, t, f.level, open, round, blink);
+      drawFaceMesh(g, cx, cy, R * 1.75, u, t, f.level, mouth, blink);
     },
   };
 }
